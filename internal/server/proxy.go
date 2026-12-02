@@ -569,6 +569,25 @@ func closeTunnelRuntimeResources(tunnel *ProxyTunnel) {
 	})
 }
 
+// Close the connection when its own tunnel activation ends, including while
+// waiting for a handshake or relay I/O. The deadline also interrupts a read on
+// a yamux stream, whose Close only shuts down the local write side.
+func closeConnOnTunnelStop(done <-chan struct{}, conn net.Conn) func() {
+	if done == nil {
+		return func() {}
+	}
+	finished := make(chan struct{})
+	go func() {
+		select {
+		case <-done:
+			_ = conn.SetDeadline(time.Now())
+			_ = conn.Close()
+		case <-finished:
+		}
+	}()
+	return sync.OnceFunc(func() { close(finished) })
+}
+
 func (s *Server) removeTunnelRuntime(client *ClientConn, name string) {
 	client.proxyMu.Lock()
 	tunnel, exists := client.proxies[name]
@@ -737,6 +756,7 @@ func (s *Server) proxyAcceptLoop(client *ClientConn, tunnel *ProxyTunnel, listen
 // writes the DataStreamHeader with tunnel/revision metadata, then relays data bidirectionally.
 func (s *Server) handleProxyConn(client *ClientConn, tunnel *ProxyTunnel, listener net.Listener, extConn net.Conn, activation proxyActivationSnapshot) {
 	defer func() { _ = extConn.Close() }()
+	defer closeConnOnTunnelStop(activation.done, extConn)()
 
 	if !sourceAddressAllowed(extConn.RemoteAddr(), activation.sourceCIDRs) {
 		log.Printf("⚠️ proxy [%s] rejected source: %s", activation.config.Name, rejectSourceAddressMessage(extConn.RemoteAddr()))

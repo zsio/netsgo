@@ -337,13 +337,21 @@ func (s *Server) openStreamToClientWithHeaderMatching(
 		mutate(&header)
 	}
 
+	stopWatching := func() {}
+	if activation != nil {
+		stopWatching = closeConnOnTunnelStop(activation.done, stream)
+	}
 	if err := protocol.EncodeDataStreamHeader(stream, header); err != nil {
+		stopWatching()
 		_ = stream.Close()
 		return nil, fmt.Errorf("write DataStreamHeader failed: %w", err)
 	}
 
 	transferred = true
-	return connlimit.Wrap(stream, release), nil
+	return connlimit.Wrap(stream, func() {
+		stopWatching()
+		release()
+	}), nil
 }
 
 func proxyActivationCurrentLocked(current, expected *ProxyTunnel, activation proxyActivationSnapshot) bool {

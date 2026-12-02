@@ -131,6 +131,7 @@ func (s *Server) socks5ProxyAcceptLoop(client *ClientConn, tunnel *ProxyTunnel, 
 
 func (s *Server) handleSOCKS5ProxyConn(client *ClientConn, tunnel *ProxyTunnel, listener net.Listener, extConn net.Conn, listenCfg socks5ServerListenRuntimeConfig, activation proxyActivationSnapshot) {
 	defer func() { _ = extConn.Close() }()
+	defer closeConnOnTunnelStop(activation.done, extConn)()
 
 	if !sourceAddressAllowed(extConn.RemoteAddr(), activation.sourceCIDRs) {
 		return
