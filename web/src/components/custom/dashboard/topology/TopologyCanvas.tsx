@@ -50,6 +50,9 @@ type HoverTarget =
   | { kind: 'client'; clientId: string }
   | null;
 
+const FLOW_GRID =
+  'grid min-w-3xl grid-cols-[clamp(11.5rem,21cqi,14.5rem)_minmax(16.25rem,1fr)_clamp(17.25rem,31.25cqi,20.25rem)] gap-x-[clamp(1.5rem,2.75cqi,2.5rem)]';
+
 interface WireDescriptor {
   key: string;
   fromPort: string;
@@ -508,7 +511,7 @@ export function TopologyCanvas({
       {/* 舞台主区域：全局一屏平铺，温润细点阵画布衬托卡片层次 */}
       <div
         className={cn(
-          'min-h-0 flex-1 bg-muted/20 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_8.5%,transparent)_1px,transparent_1px)] bg-[size:16px_16px] px-5 py-4 dark:bg-background/55 sm:px-6 sm:py-5',
+          '@container min-h-0 flex-1 overflow-x-auto bg-muted/20 bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_8.5%,transparent)_1px,transparent_1px)] bg-[size:16px_16px] px-5 py-4 dark:bg-background/55 sm:px-6 sm:py-5',
           isFullscreen && 'overflow-y-auto',
         )}
       >
@@ -533,7 +536,7 @@ export function TopologyCanvas({
         ) : (
           <>
             {/* 三栏列标题 */}
-            <div className="mb-3 grid grid-cols-[208px_minmax(260px,1fr)_276px] items-center gap-7 px-0.5 text-[11px] font-medium text-muted-foreground xl:grid-cols-[232px_minmax(320px,1fr)_324px] xl:gap-10">
+            <div className={cn(FLOW_GRID, 'mb-3 items-center text-[11px] font-medium text-muted-foreground')}>
               <div className="flex items-center gap-1.5">
                 <Globe className="size-3.5 text-muted-foreground/80" />
                 <span>{t('dashboard.topologyColIngress')}</span>
@@ -553,7 +556,7 @@ export function TopologyCanvas({
                     {flow.totalScopedClients}
                   </span>
                 </span>
-                <span className="hidden truncate text-[10px] text-muted-foreground/75 xl:inline">
+                <span className="hidden truncate text-[10px] text-muted-foreground/75 @5xl:inline">
                   {t('dashboard.topologyFilterHint')}
                 </span>
               </div>
@@ -562,7 +565,7 @@ export function TopologyCanvas({
             {/* 三栏流向舞台 + 光纤渐变端口贝塞尔连线层 */}
             <div
               ref={stageRef}
-              className="relative grid min-h-[160px] grid-cols-[208px_minmax(260px,1fr)_276px] items-stretch gap-7 xl:grid-cols-[232px_minmax(320px,1fr)_324px] xl:gap-10"
+              className={cn(FLOW_GRID, 'relative min-h-[160px] items-stretch')}
             >
               {stageSize.width > 0 && stageSize.height > 0 && (
                 <svg
@@ -747,7 +750,10 @@ export function TopologyCanvas({
               {/* 第 2 栏：隧道转发规则 / 聚合规则束 / 控制连接通道 */}
               <div
                 data-flow-col="routes"
-                className={cn('flex flex-col justify-center', flow.compact ? 'gap-2' : 'gap-2.5')}
+                className={cn(
+                  '@container/routes flex flex-col justify-center',
+                  flow.compact ? 'gap-2' : 'gap-2.5',
+                )}
               >
                 {flow.middleItems.length === 0 ? (
                   <ControlBridgeCard

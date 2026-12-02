@@ -35,6 +35,28 @@ import {
 const CARD_SURFACE =
   'border-border/80 bg-card shadow-[0_1px_2px_rgba(15,15,15,0.045),0_2px_6px_rgba(15,15,15,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-border/70 dark:shadow-[0_1px_3px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.045)]';
 
+const ROUTE_CARD_LAYOUT =
+  'relative z-10 grid min-h-11 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-xl border text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary @[42rem]/routes:grid-cols-[minmax(0,30%)_minmax(0,1fr)_auto]';
+const ROUTE_DETAILS_LAYOUT =
+  'col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @[42rem]/routes:col-span-1 @[42rem]/routes:col-start-2 @[42rem]/routes:row-start-1';
+const ROUTE_STATUS_LAYOUT =
+  'col-start-2 row-start-1 inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium @[42rem]/routes:col-start-3';
+
+function TrafficRates({ rate }: { rate: TopologyTrafficRate }) {
+  return (
+    <span className="ml-auto inline-flex flex-wrap justify-end gap-x-2 gap-y-1 font-mono text-[10.5px] font-medium tabular-nums">
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-flow-down-fg">
+        <ArrowDown className="size-2.5" />
+        {formatNetSpeed(rate.ingressBps)}
+      </span>
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-flow-up-fg">
+        <ArrowUp className="size-2.5" />
+        {formatNetSpeed(rate.egressBps)}
+      </span>
+    </span>
+  );
+}
+
 function PortSocket({
   portKey,
   side,
@@ -175,8 +197,25 @@ function protocolBadgeClass(proto: string): string {
   return 'border-border/75 bg-muted/65 text-foreground/80';
 }
 
-function compactDestinationLabel(label: string): string {
-  return label === 'Dynamic SOCKS5 CONNECT' ? 'SOCKS5' : label;
+function EndpointLabel({ label }: { label: string }) {
+  const port = /:\d+$/.exec(label);
+  if (!port) {
+    return (
+      <span className="min-w-0 truncate" title={label}>
+        {label === 'Dynamic SOCKS5 CONNECT' ? 'SOCKS5' : label}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      title={label}
+      className="inline-grid min-w-min grid-cols-[minmax(0,1fr)_auto] items-baseline"
+    >
+      <span className="truncate">{label.slice(0, port.index)}</span>
+      <span className="font-medium text-foreground/85">{port[0]}</span>
+    </span>
+  );
 }
 
 export function ServerHubCard({
@@ -333,22 +372,22 @@ export function PeerIngressCard({
       <DeviceAvatar client={node.client} label={node.label} online={node.online} compact />
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-1.5">
-          <span
-            className="min-w-0 truncate text-[12px] font-semibold tracking-[-0.01em] text-foreground"
-            title={node.label}
-          >
-            {node.label}
-          </span>
+        <div
+          className="truncate text-[12px] font-semibold tracking-[-0.01em] text-foreground"
+          title={node.label}
+        >
+          {node.label}
+        </div>
+        <div className="mt-0.5 flex items-center justify-between gap-1.5">
+          {clientIp ? (
+            <span className="truncate font-mono text-[10.5px] text-muted-foreground" title={clientIp}>
+              {clientIp}
+            </span>
+          ) : null}
           <span className="shrink-0 rounded-md border border-brand-soft-border bg-brand-soft/65 px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-brand-strong">
             {routeCount > 0 ? `C2C · ${routeCount}` : t('dashboard.topologyPeerBadge')}
           </span>
         </div>
-        {clientIp ? (
-          <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted-foreground">
-            {clientIp}
-          </div>
-        ) : null}
       </div>
     </div>
   );
@@ -377,7 +416,6 @@ export function TunnelRouteCard({
   const rate = rateOrZero(trafficRate);
   const active = hasTraffic(trafficRate);
   const portBorder = STATUS_PORT_BORDER[edge.status.key];
-  const shortDest = compactDestinationLabel(view.destinationLabel);
   const isDirectPolicy =
     route.kind === 'client_to_client' &&
     (edge.tunnel.transport?.policy === 'direct_preferred' ||
@@ -404,9 +442,9 @@ export function TunnelRouteCard({
           : edge.tunnel.name
       }
       className={cn(
-        'relative z-10 flex cursor-pointer flex-col rounded-xl border text-left transition-all duration-150 xl:flex-row xl:items-center xl:gap-3',
+        ROUTE_CARD_LAYOUT,
         CARD_SURFACE,
-        compact ? 'gap-1.5 px-3 py-2' : 'gap-2 px-3.5 py-2.5',
+        compact ? 'gap-y-0.5 px-3 py-1.5' : 'gap-y-1 px-3.5 py-2',
         highlighted
           ? 'border-primary/55 ring-2 ring-brand-soft'
           : 'hover:border-brand-soft-border',
@@ -426,8 +464,7 @@ export function TunnelRouteCard({
         highlighted={highlighted}
       />
 
-      {/* 左段：协议徽标 + 规则名称（桌面端固定基准列宽，使中段流向胶囊纵向严格对齐） */}
-      <div className="flex min-w-0 items-center gap-2 xl:w-[164px] xl:shrink-0">
+      <div className="flex min-w-0 items-center gap-2">
         <span
           className={cn(
             'inline-flex h-[18px] shrink-0 items-center rounded-md border px-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase leading-none',
@@ -439,78 +476,49 @@ export function TunnelRouteCard({
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold tracking-[-0.01em] text-foreground">
           {edge.tunnel.name}
         </span>
-        <span
-          className={cn(
-            'ml-auto inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium xl:hidden',
-            STATUS_TEXT[edge.status.key],
-          )}
-        >
-          <span className={cn('size-1.5 rounded-full', STATUS_DOT[edge.status.key])} />
-          {statusLabel(t, edge.status)}
-        </span>
       </div>
 
-      {/* 中段：流向桥接胶囊（入口 ──▶ 目标） */}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <div className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-border/55 bg-muted/40 px-2.5 py-1 font-mono text-[11px]">
-          <span className="min-w-0 truncate font-medium text-foreground/90" title={view.targetLabel}>
-            {view.targetLabel}
-          </span>
-          <FlowBridgeArrow
-            className={
-              edge.status.key === 'exposed'
-                ? 'text-primary/80'
-                : edge.status.key === 'offline'
-                  ? 'text-status-warning/80'
-                  : 'text-muted-foreground/55'
-            }
-          />
-          <span className="min-w-0 truncate text-muted-foreground" title={view.destinationLabel}>
-            {shortDest}
-          </span>
+      <span className={cn(ROUTE_STATUS_LAYOUT, STATUS_TEXT[edge.status.key])}>
+        <span className={cn('size-1.5 rounded-full', STATUS_DOT[edge.status.key])} />
+        {statusLabel(t, edge.status)}
+      </span>
+
+      <div className={ROUTE_DETAILS_LAYOUT}>
+        <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-2">
+          <div className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <EndpointLabel label={view.targetLabel} />
+            <FlowBridgeArrow
+              className={
+                edge.status.key === 'exposed'
+                  ? 'text-primary/80'
+                  : edge.status.key === 'offline'
+                    ? 'text-status-warning/80'
+                    : 'text-muted-foreground/55'
+              }
+            />
+            <EndpointLabel label={view.destinationLabel} />
+          </div>
+
+          {isDirectPolicy ? (
+            <span
+              className="shrink-0 rounded-md border border-border/60 bg-muted/45 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+              title={view.transportLabel}
+            >
+              P2P
+            </span>
+          ) : null}
         </div>
 
-        {isDirectPolicy ? (
-          <span
-            className="hidden shrink-0 rounded-md border border-border/60 bg-muted/45 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground 2xl:inline-flex"
-            title={view.transportLabel}
-          >
-            P2P
-          </span>
-        ) : null}
-      </div>
-
-      {/* 右段：实时流速 + 状态锚点 */}
-      <div className="hidden shrink-0 items-center gap-2.5 xl:flex">
         {active ? (
-          <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-medium tabular-nums">
-            <span className="inline-flex items-center gap-0.5 text-flow-down-fg">
-              <ArrowDown className="size-2.5" />
-              {formatNetSpeed(rate.ingressBps)}
-            </span>
-            <span className="inline-flex items-center gap-0.5 text-flow-up-fg">
-              <ArrowUp className="size-2.5" />
-              {formatNetSpeed(rate.egressBps)}
-            </span>
-          </span>
+          <TrafficRates rate={rate} />
         ) : edge.status.key === 'error' && edge.status.description ? (
           <span
-            className="max-w-[132px] truncate text-[10.5px] text-status-danger-fg"
+            className="ml-auto max-w-full truncate text-[10.5px] text-status-danger-fg"
             title={edge.status.description}
           >
             {edge.status.description}
           </span>
         ) : null}
-
-        <span
-          className={cn(
-            'inline-flex items-center gap-1.5 text-[11px] font-medium',
-            STATUS_TEXT[edge.status.key],
-          )}
-        >
-          <span className={cn('size-1.5 rounded-full', STATUS_DOT[edge.status.key])} />
-          {statusLabel(t, edge.status)}
-        </span>
       </div>
     </div>
   );
@@ -577,9 +585,9 @@ export function TunnelBundleCard({
         onMouseLeave={() => onHover(false)}
         title={t('dashboard.topologyBundleExpand')}
         className={cn(
-          'relative z-10 flex cursor-pointer flex-col rounded-xl border text-left transition-all duration-150 xl:flex-row xl:items-center xl:gap-3',
+          ROUTE_CARD_LAYOUT,
           CARD_SURFACE,
-          compact ? 'gap-1.5 px-3 py-2' : 'gap-2 px-3.5 py-2.5',
+          compact ? 'gap-y-0.5 px-3 py-1.5' : 'gap-y-1 px-3.5 py-2',
           highlighted
             ? 'border-primary/55 ring-2 ring-brand-soft'
             : 'group-hover:border-brand-soft-border',
@@ -598,85 +606,54 @@ export function TunnelBundleCard({
           highlighted={highlighted}
         />
 
-        {/* 左段：聚合栈徽章 + 规则组名（与单条规则卡保持相同 164px 基准对齐线） */}
-        <div className="flex min-w-0 items-center gap-2 xl:w-[164px] xl:shrink-0">
+        <div className="flex min-w-0 items-center gap-2">
           <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-md border border-brand-soft-border bg-brand-soft text-primary">
             <Layers className="size-3" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold tracking-[-0.01em] text-foreground">
+          <span className="min-w-0 truncate text-[12.5px] font-semibold tracking-[-0.01em] text-foreground">
             {bundle.kind === 'server_expose'
               ? t('dashboard.topologyBundlePublic', { count: bundle.routes.length })
               : t('dashboard.topologyBundlePeer', { count: bundle.routes.length })}
           </span>
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-medium xl:hidden">
-            <span className={cn('size-1.5 rounded-full', STATUS_DOT[bundle.statusSummaryKey])} />
-            <ChevronRight className="size-3.5 text-muted-foreground" />
-          </span>
-        </div>
-
-        {/* 中段：预览端点胶囊 + 协议构成 */}
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-border/55 bg-muted/40 px-2.5 py-1 font-mono text-[11px]">
-            {previewRoutes.map((r, idx) => {
-              const v = buildTunnelViewModel(r.edge.tunnel, r.edge.status.key !== 'offline');
-              return (
-                <span key={r.id} className="inline-flex min-w-0 items-center gap-1.5">
-                  {idx > 0 ? <span className="text-border">·</span> : null}
-                  <span
-                    className="max-w-[140px] truncate font-medium text-foreground/90"
-                    title={`${r.edge.tunnel.name}: ${v.routeLabel}`}
-                  >
-                    {v.targetLabel}
-                  </span>
-                </span>
-              );
-            })}
-            {extraCount > 0 ? (
-              <span className="shrink-0 font-sans text-[10.5px] text-muted-foreground">
-                {t('dashboard.topologyBundleMore', { count: extraCount })}
-              </span>
-            ) : null}
-          </div>
-
           {protoSummary ? (
-            <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/75 2xl:inline">
+            <span
+              className="max-w-[40%] truncate font-mono text-[10px] text-muted-foreground/75"
+              title={protoSummary}
+            >
               {protoSummary}
             </span>
           ) : null}
         </div>
 
-        {/* 右段：聚合速率 + 状态 + 展开箭头 */}
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
-          {active ? (
-            <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-medium tabular-nums">
-              <span className="inline-flex items-center gap-0.5 text-flow-down-fg">
-                <ArrowDown className="size-2.5" />
-                {formatNetSpeed(bundle.totalRate.ingressBps)}
-              </span>
-              <span className="inline-flex items-center gap-0.5 text-flow-up-fg">
-                <ArrowUp className="size-2.5" />
-                {formatNetSpeed(bundle.totalRate.egressBps)}
-              </span>
-            </span>
-          ) : null}
-
-          {bundle.errorCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-status-danger-fg">
-              <span className="size-1.5 rounded-full bg-status-danger" />
-              {t('dashboard.topologyBundleErrors', { count: bundle.errorCount })}
-            </span>
-          ) : (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 text-[11px] font-medium',
-                STATUS_TEXT[bundle.statusSummaryKey],
-              )}
-            >
-              <span className={cn('size-1.5 rounded-full', STATUS_DOT[bundle.statusSummaryKey])} />
-              {statusLabel(t, { key: bundle.statusSummaryKey, label: bundle.statusSummaryKey })}
-            </span>
-          )}
+        <span className={cn(ROUTE_STATUS_LAYOUT, STATUS_TEXT[bundle.statusSummaryKey])}>
+          <span className={cn('size-1.5 rounded-full', STATUS_DOT[bundle.statusSummaryKey])} />
+          {bundle.errorCount > 0
+            ? t('dashboard.topologyBundleErrors', { count: bundle.errorCount })
+            : statusLabel(t, { key: bundle.statusSummaryKey, label: bundle.statusSummaryKey })}
           <ChevronRight className="size-3.5 text-muted-foreground/65 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+        </span>
+
+        <div className={ROUTE_DETAILS_LAYOUT}>
+          <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-1.5 text-[11px] text-muted-foreground">
+            {previewRoutes.map((route, index) => {
+              const { tunnel, status } = route.edge;
+              const { routeLabel } = buildTunnelViewModel(tunnel, status.key !== 'offline');
+              return (
+                <span key={route.id} className="inline-flex min-w-0 items-center gap-1.5">
+                  {index > 0 ? <span aria-hidden>·</span> : null}
+                  <span className="truncate" title={`${tunnel.name} · ${routeLabel}`}>
+                    {tunnel.name}
+                  </span>
+                </span>
+              );
+            })}
+            {extraCount > 0 ? (
+              <span className="shrink-0 text-[10.5px]">
+                {t('dashboard.topologyBundleMore', { count: extraCount })}
+              </span>
+            ) : null}
+          </div>
+          {active ? <TrafficRates rate={bundle.totalRate} /> : null}
         </div>
       </div>
     </div>
@@ -939,7 +916,10 @@ export function ClientNodeCard({
         </div>
 
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate font-mono text-[11px] leading-none tabular-nums text-muted-foreground">
+          <span
+            className="min-w-0 truncate font-mono text-[11px] leading-none tabular-nums text-muted-foreground"
+            title={clientIp || osName}
+          >
             {clientIp || osName}
           </span>
 
